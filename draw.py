@@ -1,76 +1,79 @@
 #!/usr/bin/env python3
-"""Draw the news-image-20261205 front page (1024x1024) with Pillow.
+"""Paint the news-image-20261205 front page (1024x1024) with Pillow.
 
-Layout: masthead, one lead story with a drawn scene, four supporting
-panels with small drawn scenes, a wide bottom panel, and a ticker.
-All text is wrapped to fit its box; nothing overlaps.
-Stories are the morning of Saturday 5 December 2026 as reported by
-AP, Reuters, WSJ, BBC and Al Jazeera.
+A newspaper front page: masthead, one lead story with a drawn scene,
+four supporting panels with small drawn scenes, a wide bottom panel,
+and a ticker. Every string is fitted to its box before it is drawn,
+so no text ever overlaps a frame or another story. The stories are
+Saturday 5 December 2026 as reported that morning by AP, Reuters,
+WSJ, BBC and Al Jazeera.
 """
-import math
 import textwrap
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1024, 1024
-PAPER = (247, 243, 232)
+SHEET = (247, 243, 232)
 INK = (18, 18, 18)
-RED = (178, 34, 34)
-BLUE = (24, 62, 110)
-GREY = (96, 94, 88)
-RULE = (60, 58, 52)
+RUST = (178, 34, 34)
+NAVY = (24, 62, 110)
+ASH = (96, 94, 88)
+EDGE = (60, 58, 52)
 
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+SERIF_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+SANS_PLAIN = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
-def font(path, size):
+def load_font(path, size):
     return ImageFont.truetype(path, size)
 
 
-def wrap(draw, text, fnt, width):
-    """Wrap text to pixel width using the given font."""
+def fit_lines(canvas, text, face, max_w):
+    """Split text into lines that fit max_w pixels in the given face."""
     words = text.split()
-    lines, cur = [], ""
+    lines, current = [], ""
     for word in words:
-        trial = (cur + " " + word).strip()
-        if draw.textlength(trial, font=fnt) <= width:
-            cur = trial
+        trial = (current + " " + word).strip()
+        if canvas.textlength(trial, font=face) <= max_w:
+            current = trial
         else:
-            if cur:
-                lines.append(cur)
-            cur = word
-    if cur:
-        lines.append(cur)
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
     return lines
 
 
-def draw_wrapped(draw, x, y, text, fnt, width, fill=INK, spacing=4):
-    lines = wrap(draw, text, fnt, width)
-    for line in lines:
-        draw.text((x, y), line, font=fnt, fill=fill)
-        y += fnt.size + spacing
+def put_lines(canvas, x, y, text, face, max_w, fill=INK, leading=4):
+    """Draw wrapped text starting at (x, y); return the y below it."""
+    for line in fit_lines(canvas, text, face, max_w):
+        canvas.text((x, y), line, font=face, fill=fill)
+        y += face.size + leading
     return y
 
 
-def kicker(draw, x, y, text, color=RED):
-    f = font(SANS_B, 17)
-    draw.text((x, y), text.upper(), font=f, fill=color)
+def tag(canvas, x, y, text, color=RUST):
+    """A small red uppercase kicker; return the y below it."""
+    face = load_font(SANS_BOLD, 17)
+    canvas.text((x, y), text.upper(), font=face, fill=color)
     return y + 24
 
 
-def headline(draw, x, y, text, size, width, fill=INK):
-    f = font(SERIF_B, size)
-    return draw_wrapped(draw, x, y, text, f, width, fill=fill, spacing=2)
+def head(canvas, x, y, text, size, max_w, fill=INK):
+    """A serif headline; return the y below it."""
+    face = load_font(SERIF_BOLD, size)
+    return put_lines(canvas, x, y, text, face, max_w, fill=fill, leading=2)
 
 
-def body(draw, x, y, text, size, width, spacing=3):
-    f = font(SANS, size)
-    return draw_wrapped(draw, x, y, text, f, width, fill=INK, spacing=spacing)
+def para(canvas, x, y, text, size, max_w, leading=3):
+    """Body copy in the plain sans face; return the y below it."""
+    face = load_font(SANS_PLAIN, size)
+    return put_lines(canvas, x, y, text, face, max_w, leading=leading)
 
 
-def panel_frame(draw, x, y, w, h):
-    draw.rectangle([x, y, x + w - 1, y + h - 1], outline=RULE, width=2)
+def frame(canvas, x, y, w, h):
+    canvas.rectangle([x, y, x + w - 1, y + h - 1], outline=EDGE, width=2)
 
 
 def scene_haiti(draw, x, y, w, h):
@@ -124,7 +127,7 @@ def scene_bitcoin(draw, x, y, w, h):
     draw.ellipse([cx - 40, cy - 40, cx + 40, cy + 40], fill=(240, 180, 60))
     draw.ellipse([cx - 30, cy - 30, cx + 30, cy + 30], outline=(180, 120, 20),
                  width=3)
-    draw.text((cx, cy - 22), "B", font=font(SANS_B, 44), fill=(140, 90, 10),
+    draw.text((cx, cy - 22), "B", font=load_font(SANS_BOLD, 44), fill=(140, 90, 10),
               anchor="ma")
     # red arrow down
     ax = x + w - 34
@@ -182,8 +185,8 @@ def scene_bolton(draw, x, y, w, h):
                  width=2)
 
 
-def scene_kimxi(draw, x, y, w, h):
-    """Two flags on poles before a red-walled hall (Beijing summit)."""
+def scene_summit(draw, x, y, w, h):
+    """A red-walled hall with a gold roof and two flags (Beijing)."""
     draw.rectangle([x, y, x + w, y + h], fill=(196, 52, 44))
     draw.rectangle([x, y + h - 46, x + w, y + h], fill=(120, 26, 24))
     draw.polygon([(x, y + 66), (x + w // 2, y + 18), (x + w, y + 66)],
@@ -192,10 +195,12 @@ def scene_kimxi(draw, x, y, w, h):
     for i in range(5):
         cx = x + 24 + i * (w - 48) // 4
         draw.rectangle([cx, y + 84, cx + 14, y + h - 60], fill=(120, 26, 24))
-    for fx, col in ((x + 14, (205, 32, 32)), (x + w - 66, (20, 60, 160))):
+    # the two flags: China red on the left, North Korea blue on the right
+    poles = ((x + 14, (205, 32, 32)), (x + w - 66, (20, 60, 160)))
+    for fx, colour in poles:
         draw.line([fx + 22, y + 8, fx + 22, y + 64], fill=(40, 40, 40), width=3)
         draw.polygon([(fx + 22, y + 8), (fx + 58, y + 18), (fx + 22, y + 30)],
-                     fill=col)
+                     fill=colour)
 
 
 def scene_gaza(draw, x, y, w, h):
@@ -220,37 +225,38 @@ def scene_gaza(draw, x, y, w, h):
 
 
 def build():
-    img = Image.new("RGB", (W, H), PAPER)
-    d = ImageDraw.Draw(img)
+    """Compose the whole front page and return the finished image."""
+    page = Image.new("RGB", (W, H), SHEET)
+    d = ImageDraw.Draw(page)
 
     # ---- Masthead ----
     d.rectangle([0, 0, W, 118], fill=(18, 18, 18))
-    d.text((512, 10), "THE WORLD IN ONE DAY", font=font(SERIF_B, 58),
+    d.text((512, 10), "THE WORLD IN ONE DAY", font=load_font(SERIF_BOLD, 58),
            fill=(247, 243, 232), anchor="ma")
     d.text((512, 76), "SATURDAY, 5 DECEMBER 2026  •  THE DAY'S WORLD NEWS IN ONE PAGE",
-           font=font(SANS_B, 21), fill=(232, 200, 110), anchor="ma")
-    d.line([24, 128, W - 24, 128], fill=RULE, width=2)
+           font=load_font(SANS_BOLD, 21), fill=(232, 200, 110), anchor="ma")
+    d.line([24, 128, W - 24, 128], fill=EDGE, width=2)
 
     # ---- Lead story: Haiti ----
-    lx, ly, lw = 24, 142, 976
+    mx, my, mw = 24, 142, 976
     lead_h = 280
-    panel_frame(d, lx, ly, lw, lead_h)
-    scene_haiti(d, lx + 2, ly + 2, 420, lead_h - 4)
-    tx = lx + 444
-    y = ly + 16
-    y = kicker(d, tx, y, "Lead story — Haiti")
-    y = headline(d, tx, y + 2, "FORCES RETAKE GANG-HELD GROUND IN HAITI",
-                 40, lw - 466)
-    body(d, tx, y + 8,
+    frame(d, mx, my, mw, lead_h)
+    scene_haiti(d, mx + 2, my + 2, 420, lead_h - 4)
+    tx = mx + 444
+    y = my + 16
+    y = tag(d, tx, y, "Lead story — Haiti")
+    y = head(d, tx, y + 2, "FORCES RETAKE GANG-HELD GROUND IN HAITI",
+             40, mw - 466)
+    para(d, tx, y + 8,
          "Haitian and Salvadoran forces retook a power plant, the Coast "
          "Guard headquarters and the National Penitentiary from gangs "
          "around Port-au-Prince, the first big win of a new offensive.",
-         20, lw - 466)
+         20, mw - 466)
 
-    # ---- Supporting panels: 2 columns x 2 rows ----
-    gx, gy = 24, 434
+    # ---- Supporting panels: two columns, two rows ----
+    px0, py0 = 24, 434
     cw, ch, gap = 482, 200, 12
-    panels = [
+    stories = [
         ("Markets — Bitcoin", "BITCOIN FALLS BELOW $50,000",
          "Bitcoin slid under $50,000 on mounting encryption-security "
          "concerns, as crypto fear hit a record low.", scene_bitcoin),
@@ -264,30 +270,30 @@ def build():
         ("Asia — Beijing", "KIM CONCLUDES CHINA STATE VISIT",
          "Kim Jong Un wrapped up his first formal state visit to "
          "China, reaffirming ties with Xi Jinping in Beijing.",
-         scene_kimxi),
+         scene_summit),
     ]
-    for i, (kick, head, txt, scene) in enumerate(panels):
-        px = gx + (i % 2) * (cw + gap)
-        py = gy + (i // 2) * (ch + gap)
-        panel_frame(d, px, py, cw, ch)
+    for i, (kick, title, copy, scene) in enumerate(stories):
+        px = px0 + (i % 2) * (cw + gap)
+        py = py0 + (i // 2) * (ch + gap)
+        frame(d, px, py, cw, ch)
         scene(d, px + 2, py + 2, 168, ch - 4)
         tx2 = px + 184
         y = py + 12
-        y = kicker(d, tx2, y, kick)
-        y = headline(d, tx2, y + 2, head, 22, cw - 200)
-        body(d, tx2, y + 6, txt, 16, cw - 200)
+        y = tag(d, tx2, y, kick)
+        y = head(d, tx2, y + 2, title, 22, cw - 200)
+        para(d, tx2, y + 6, copy, 16, cw - 200)
 
     # ---- Wide bottom panel: Gaza rains ----
     wx, wy, ww, wh = 24, 858, 976, 126
-    panel_frame(d, wx, wy, ww, wh)
+    frame(d, wx, wy, ww, wh)
     scene_gaza(d, wx + 2, wy + 2, 150, wh - 4)
     tx3 = wx + 166
     y = wy + 8
-    y = kicker(d, tx3, y, "Middle East — Gaza")
-    y = headline(d, tx3, y + 2,
-                 "RAINS FLOOD GAZA CAMPS AS UN SEEKS $2.8BN FOR HORN OF AFRICA",
-                 20, ww - 182)
-    body(d, tx3, y + 4,
+    y = tag(d, tx3, y, "Middle East — Gaza")
+    y = head(d, tx3, y + 2,
+             "RAINS FLOOD GAZA CAMPS AS UN SEEKS $2.8BN FOR HORN OF AFRICA",
+             20, ww - 182)
+    para(d, tx3, y + 4,
          "Torrential winter rains flooded displacement camps in Gaza, "
          "while the UN appealed for $2.8 billion to fight hunger and "
          "famine risk in the Horn of Africa.", 15, ww - 182)
@@ -298,9 +304,9 @@ def build():
     d.text((24, ty + 10),
            "CHESS: GUKESH v SINDAROV GAME 9 DRAWN  •  GONZÁLEZ BACK IN "
            "VENEZUELA  •  NORWAY OUSTS NOBEL PEACE CHAIR",
-           font=font(SANS_B, 13), fill=(232, 200, 110))
+           font=load_font(SANS_BOLD, 13), fill=(232, 200, 110))
 
-    return img
+    return page
 
 
 if __name__ == "__main__":
